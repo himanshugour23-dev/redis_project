@@ -4,8 +4,15 @@
 #include<sys/socket.h>
 #include<netinet/in.h>
 static RedisServer* globalServer = nullptr;
-RedisServer::RedisServer(int port) : port(port),server_socket(-1),running(true){
-    globalServer  = this ; 
+// RedisServer::RedisServer(int port) : port(port),server_socket(-1),running(true){
+//     globalServer  = this ; 
+// }
+
+RedisServer::RedisServer(int port){
+     this->port = port ; 
+     server_socket = -1 ; 
+     running = true  ; 
+     globalServer = this ; 
 }
 
 void RedisServer::shutdown(){
@@ -29,6 +36,8 @@ void RedisServer::run() {
      serverAddr.sin_family = AF_INET ; 
      serverAddr.sin_port = htons(port) ; 
      serverAddr.sin_addr.s_addr = INADDR_ANY  ; 
+
+     // C syntax confusing 
      if(bind(server_socket,(struct sockaddr*)&serverAddr ,sizeof(serverAddr))<0){
         std::cerr<<"Error Binding Server Socket\n" ; 
         return ;  
