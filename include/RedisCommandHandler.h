@@ -1,5 +1,5 @@
-#ifndef REDIS_COMMAND_HANDLER_H ; 
-#define REDIS_COMMAND_HANDLER_H ; 
+#ifndef REDIS_COMMAND_HANDLER_H  
+#define REDIS_COMMAND_HANDLER_H 
 # include<string>
 
 class RedisCommandHandler{

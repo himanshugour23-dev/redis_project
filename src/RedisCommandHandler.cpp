@@ -1,7 +1,9 @@
-#include<../include/RedisCommandHandler.h>
+#include "../include/RedisCommandHandler.h"
+#include "../include/RedisDatabase.h"
 #include<vector>
 #include<sstream>
 #include<algorithm>
+#include <iostream>
 //Redis serialization protocol (RESP) is the wire protocol that clients implement
 //RESP parser 
 //*2\r\n$4\r\n\PING\r\n$4\r\nTEST\r\n
@@ -55,11 +57,24 @@ RedisCommandHandler::RedisCommandHandler() {
 std::string RedisCommandHandler::processCommand(const std::string& commandLine) {
     auto tokens = parseResCommand(commandLine) ;
     if(tokens.empty()) return "-Error: Empty command\r\n" ; 
+    for(auto &t : tokens){
+        std::cout<<t<<"\n" ; 
+    }
+
     std::string cmd = tokens[0] ;
     std:: transform(cmd.begin(),cmd.end(),cmd.begin(),::toupper) ;
     std::ostringstream response ;
+
+    RedisDatabase&db = RedisDatabase::getInstance() ;
+
     // connect command 
-    
+    if(cmd=="PING") response<<"+PONG\r\n" ; 
+    else if(cmd=="ECHO"){
+        // 
+    }
+    else{
+        response<<"-Error: Unknown command '"<<cmd<<"'\r\n" ;
+    }
     // check commands 
     return response.str() ;
 }

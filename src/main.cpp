@@ -1,6 +1,7 @@
 #include<iostream> 
 #include<string> 
-#include<../include/RedisServer.h>
+#include "../include/RedisDatabase.h"
+#include"../include/RedisServer.h"
 #include <chrono>
 #include<thread>
 int main(int argc , char* argv[]){
@@ -14,6 +15,10 @@ int main(int argc , char* argv[]){
         std::thread persistanceThread([&]{
               while(true){
                   std::this_thread::sleep_for(std::chrono::seconds(300)) ; 
+                  if(!RedisDatabase::getInstance().dump("dump.rdb"))
+                      std::cerr<<"Error Dumping Database\n" ; 
+                  else
+                      std::cout<<"Dumped Database to dump.rdb\n" ;
               }
         });
         persistanceThread.detach() ; 

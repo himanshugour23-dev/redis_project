@@ -11,5 +11,7 @@ private:
     int port ; 
     int server_socket ; 
     std::atomic<bool>running ; 
+    //graceful shutdown (ctrl+c)
+    void setupSignalHandlers() ; 
 };
 #endif
