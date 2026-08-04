@@ -10,8 +10,8 @@ public:
     bool load(const std::string& filename) ;
 
 private: 
-    RedisDatabase() ;
-    ~RedisDatabase() ;
+    RedisDatabase() = default ;
+    ~RedisDatabase() = default ;
     RedisDatabase& operator=(const RedisDatabase&) = delete ;
 };
 
