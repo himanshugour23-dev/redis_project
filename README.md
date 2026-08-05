@@ -146,4 +146,4 @@ You can verify functionality interactively or via scripts. `test_all.sh` script 
 
 ## References Used
 
-James Smith — *Build Your Own Redis* (book)
+James Smith : *Build Your Own Redis* (book)
