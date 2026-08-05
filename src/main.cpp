@@ -9,6 +9,9 @@ int main(int argc , char* argv[]){
         if(argc>=2){
             port = std::stoi(argv[1]) ; 
         }
+        if(RedisDatabase::getInstance().load("dump.my_rdb"))
+            std::cout<<"Database Loaded from dump.my_rdb\n" ; 
+        else std::cout<<"No dump found or load failed : starting with fresh Database" ; 
         RedisServer server(port) ; 
         // Background Persistance : dum pthe DB every 300 sec
         // multiTasking within process using the thread 
