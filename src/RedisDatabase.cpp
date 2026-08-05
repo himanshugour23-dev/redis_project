@@ -4,6 +4,7 @@
 #include <algorithm>
 #include<iterator>
 #include <sstream>
+# include<iostream>
 RedisDatabase& RedisDatabase::getInstance(){
     static RedisDatabase instance ; 
     return instance ; 
@@ -15,9 +16,11 @@ bool RedisDatabase::flushAll(){
     kv_store.clear() ; 
     list_store.clear() ; 
     hash_store.clear() ; 
+    return true ; 
 } 
 
 void RedisDatabase::set(const std::string &key, const std::string &value){
+    std::cout<<"reached hear\n" ; 
     std::lock_guard<std::mutex>lock(db_mutex) ; 
     kv_store[key] = value ; 
 }
@@ -129,22 +132,22 @@ bool RedisDatabase::rename(const std::string& oldKey, const std::string& newKey)
 
 // List Operations 
 
-std::vector<std::string> RedisDatabase::lget(const std::string& key) {
-    std::lock_guard<std::mutex> lock(db_mutex);
-    auto it = list_store.find(key);
-    if (it != list_store.end()) {
-        return it->second; 
-    }
-    return {}; 
-}
+// std::vector<std::string> RedisDatabase::lget(const std::string& key) {
+//     std::lock_guard<std::mutex> lock(db_mutex);
+//     auto it = list_store.find(key);
+//     if (it != list_store.end()) {
+//         return it->second; 
+//     }
+//     return {}; 
+// }
 
-ssize_t RedisDatabase::llen(const std::string& key) {
-    std::lock_guard<std::mutex> lock(db_mutex);
-    auto it = list_store.find(key);
-    if (it != list_store.end()) 
-        return it->second.size();
-    return 0;
-}
+// ssize_t RedisDatabase::llen(const std::string& key) {
+//     std::lock_guard<std::mutex> lock(db_mutex);
+//     auto it = list_store.find(key);
+//     if (it != list_store.end()) 
+//         return it->second.size();
+//     return 0;
+// }
 
 
 /*
