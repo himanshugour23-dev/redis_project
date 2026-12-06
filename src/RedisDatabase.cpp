@@ -10,20 +10,64 @@ RedisDatabase& RedisDatabase::getInstance(){
     return instance ; 
 }
 
+// Caching policy 
+void RedisDatabase::setMaxMemory(size_t bytes){
+    std::lock_guard<std::mutex> lock(db_mutex);
+    max_memory = bytes;
+    evictIfNeeded();
+}
+
+bool RedisDatabase::removeKv(const std::string&key){
+    auto it  = kv_store.find(key) ; 
+    std::cout<<"finding key"  ; 
+    if(it==kv_store.end()) return false ;
+    std::cout<<"found Key" ; 
+    used_memory -= entrySize(key,it->second) ; 
+    kv_store.erase(it) ; 
+    policy->onRemove(key) ; 
+    return true  ;
+}
+
+void RedisDatabase::evictIfNeeded() {
+    if (max_memory == 0) return;
+    while (used_memory > max_memory) {
+        std::string victim;
+        if (!policy->evict(victim)) break;
+        auto it = kv_store.find(victim);
+        if (it != kv_store.end()) {
+            used_memory -= entrySize(victim, it->second);
+            kv_store.erase(it);
+        }
+        expiry_map.erase(victim);
+    }
+}
+
 // commonCommands 
 bool RedisDatabase::flushAll(){
     std::lock_guard<std::mutex>lock(db_mutex) ; 
     kv_store.clear() ; 
     list_store.clear() ; 
     hash_store.clear() ; 
+    used_memory = 0 ; 
+    policy->clear() ; 
     return true ; 
 } 
 
 void RedisDatabase::set(const std::string &key, const std::string &value){
-    std::cout<<"reached hear\n" ; 
-    std::lock_guard<std::mutex>lock(db_mutex) ; 
-    kv_store[key] = value ; 
+    std::lock_guard<std::mutex> lock(db_mutex);
+    auto it = kv_store.find(key);
+    if (it != kv_store.end()) {
+        used_memory -= entrySize(key, it->second);
+        it->second = value;
+        policy->onAccess(key);
+    } else {
+        kv_store[key] = value;
+        policy->onInsert(key);
+    }
+    used_memory += entrySize(key, value);
+    evictIfNeeded();
 }
+
 
 bool RedisDatabase::get(const std::string& key, std::string& value) {
     std::lock_guard<std::mutex> lock(db_mutex);
@@ -31,6 +75,7 @@ bool RedisDatabase::get(const std::string& key, std::string& value) {
     auto it = kv_store.find(key);
     if (it != kv_store.end()) {
         value = it->second;
+        policy->onAccess(key);
         return true;
     }
     return false;
@@ -68,10 +113,10 @@ bool RedisDatabase::del(const std::string& key) {
     std::lock_guard<std::mutex> lock(db_mutex);
     purgeExpired();
     bool erased = false;
-    erased |= kv_store.erase(key) > 0;
+    erased |= removeKv(key);
     erased |= list_store.erase(key) > 0;
     erased |= hash_store.erase(key) > 0;
-    return false;
+    return erased;
 }
 
 bool RedisDatabase::expire(const std::string& key, int seconds) {
@@ -89,6 +134,7 @@ void RedisDatabase::purgeExpired() {
     auto now = std::chrono::steady_clock::now();
     for (auto it = expiry_map.begin(); it != expiry_map.end(); ) {
         if (now > it->second) {
+            removeKv(it->first);
             kv_store.erase(it->first);
             list_store.erase(it->first);
             hash_store.erase(it->first);
@@ -103,12 +149,19 @@ bool RedisDatabase::rename(const std::string& oldKey, const std::string& newKey)
     std::lock_guard<std::mutex> lock(db_mutex);
     purgeExpired();
     bool found = false;
+
+
     auto itKv = kv_store.find(oldKey);
     if (itKv != kv_store.end()) {
-        kv_store[newKey] = itKv->second;
-        kv_store.erase(itKv);
+        std::string v = itKv->second;
+        removeKv(oldKey);
+        removeKv(newKey);
+        kv_store[newKey] = v;
+        used_memory += entrySize(newKey, v);
+        policy->onInsert(newKey);
         found = true;
     }
+
     auto itList = list_store.find(oldKey);
     if (itList != list_store.end()) {
         list_store[newKey] = itList->second;
@@ -126,6 +179,7 @@ bool RedisDatabase::rename(const std::string& oldKey, const std::string& newKey)
         expiry_map[newKey] = itExpire->second;
         expiry_map.erase(itExpire);
     }
+    evictIfNeeded();
     return found;
 }
 
@@ -366,6 +420,8 @@ bool RedisDatabase::load(const std::string& filename){
     std::ifstream ifs(filename,std::ios::binary)  ; 
     if(!ifs)return false; // Return false if file cannot be opened
     kv_store.clear() ;
+    used_memory = 0 ;
+    policy->clear() ;
     list_store.clear() ;
     hash_store.clear() ;
     
@@ -378,6 +434,8 @@ bool RedisDatabase::load(const std::string& filename){
             std::string key,value ; 
             iss>>key>>value ; 
             kv_store[key] = value ; 
+            used_memory += entrySize(key, value);   
+            policy->onInsert(key);                 
         }
         else if(type=='L'){
             std::string key ; 
@@ -403,5 +461,6 @@ bool RedisDatabase::load(const std::string& filename){
             hash_store[key] = hash ;
         }
     }
+    evictIfNeeded() ; // Ensure we respect max_memory after loading
     return true; 
 }
