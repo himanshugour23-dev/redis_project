@@ -27,3 +27,5 @@ rebuild: clean all
 
 run: all
 	./$(TARGET)
+
+-include $(OBJS:.o=.d)

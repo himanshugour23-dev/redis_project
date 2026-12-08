@@ -13,7 +13,7 @@ int main(int argc , char* argv[]){
             std::cout<<"Database Loaded from dump.my_rdb\n" ; 
         else std::cout<<"No dump found or load failed : starting with fresh Database" ; 
 
-        // RedisDatabase::getInstance().setMaxMemory(100);    Testing Purpose 
+        RedisDatabase::getInstance().setMaxMemory(100);    // Testing Purpose 
 
         RedisServer server(port) ; 
         // Background Persistance : dum pthe DB every 300 sec

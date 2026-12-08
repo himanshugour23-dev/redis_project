@@ -1,6 +1,11 @@
-build
+# build output
+build/
 my_redis_server
-dump.my_rdb 
-dump.rdb 
+bench
+test_approx
 text
-.gitignore
+
+# runtime data
+dump.my_rdb
+dump.rdb
+results.csv

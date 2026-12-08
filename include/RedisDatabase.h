@@ -7,6 +7,7 @@
 #include<chrono>
 #include<memory>
 #include"LRUPolicy.h"
+#include"ApproxLRUPolicy.h"
 #include<deque>
 class RedisDatabase{
 public: 
@@ -63,7 +64,8 @@ private:
 
     size_t max_memory = 0 ; 
     size_t used_memory = 0 ; 
-    std::unique_ptr<EvictionPolicy>policy = std::make_unique<LRUPolicy>() ; 
+    // std::unique_ptr<EvictionPolicy>policy = std::make_unique<LRUPolicy>() ;  checks for LRU
+    std::unique_ptr<EvictionPolicy>policy = std::make_unique<ApproxLRUPolicy>() ; // checks for ApproxLRU
 
     static size_t entrySize(const std::string& k ,const std::string &v) {
         return k.size() + v.size() ; 
