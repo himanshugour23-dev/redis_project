@@ -1,18 +1,20 @@
-# build output
+# Build output
 build/
 my_redis_server
-bench
-test_approx
-text
-
-# runtime data
-dump.my_rdb
-dump.rdb
-results.csvtest_approx_lfu
-test_approx_lfu
 /bench
 /bench_full
 /test_approx
 /test_lfu
 /test_approx_lfu
 /test_wtinylfu
+text
+
+# Runtime data
+dump.my_rdb
+dump.rdb
+
+# Editor
+.vscode
+
+# Results
+results.csv

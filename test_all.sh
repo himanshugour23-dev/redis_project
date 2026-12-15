@@ -49,3 +49,4 @@ HGETALL user:1
 HMSET user:2 name Bob age 25 city Paris
 HGETALL user:2
 EOF
+EOF
