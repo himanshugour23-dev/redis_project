@@ -4,11 +4,14 @@
 #include<mutex>
 #include<unordered_map>
 #include<vector>
+#include "LFUPolicy.h"
 #include<chrono>
 #include<memory>
 #include"LRUPolicy.h"
 #include"ApproxLRUPolicy.h"
 #include<deque>
+#include"ApproxLFUPolicy.h"
+#include"WTinyLFUPolicy.h"
 class RedisDatabase{
 public: 
     //Get singeton instance of RedisDatabase
@@ -65,8 +68,11 @@ private:
     size_t max_memory = 0 ; 
     size_t used_memory = 0 ; 
     // std::unique_ptr<EvictionPolicy>policy = std::make_unique<LRUPolicy>() ;  checks for LRU
-    std::unique_ptr<EvictionPolicy>policy = std::make_unique<ApproxLRUPolicy>() ; // checks for ApproxLRU
-
+    // std::unique_ptr<EvictionPolicy>policy = std::make_unique<ApproxLRUPolicy>() ; // checks for ApproxLRU
+    // std::unique_ptr<EvictionPolicy> policy = std::make_unique<LFUPolicy>();
+    // std::unique_ptr<EvictionPolicy> policy = std::make_unique<ApproxLFUPolicy>(100);    
+    // std::unique_ptr<EvictionPolicy> policy = std::make_unique<ApproxLFUPolicy>();  
+    std::unique_ptr<EvictionPolicy> policy = std::make_unique<WTinyLFUPolicy>();
     static size_t entrySize(const std::string& k ,const std::string &v) {
         return k.size() + v.size() ; 
     }

@@ -9,11 +9,18 @@ int main(int argc , char* argv[]){
         if(argc>=2){
             port = std::stoi(argv[1]) ; 
         }
+
+        size_t maxMemory = 0 ;                       // 0 = unlimited
+        if(argc>=3){
+            maxMemory = std::stoull(argv[2]) ;       // bytes
+        }
+
         if(RedisDatabase::getInstance().load("dump.my_rdb"))
             std::cout<<"Database Loaded from dump.my_rdb\n" ; 
-        else std::cout<<"No dump found or load failed : starting with fresh Database" ; 
+        else std::cout<<"No dump found or load failed : starting with fresh Database\n" ; 
 
-        RedisDatabase::getInstance().setMaxMemory(100);    // Testing Purpose 
+        RedisDatabase::getInstance().setMaxMemory(maxMemory) ;
+        std::cout<<"maxMemory = "<<maxMemory<<" bytes\n" ;
 
         RedisServer server(port) ; 
         // Background Persistance : dum pthe DB every 300 sec
@@ -30,4 +37,4 @@ int main(int argc , char* argv[]){
         persistanceThread.detach() ; 
         server.run()  ;
         return 0 ; 
-} 
+}
