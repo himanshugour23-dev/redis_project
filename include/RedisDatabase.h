@@ -51,6 +51,11 @@ public:
     ssize_t hlen(const std::string& key);
     bool hmset(const std::string& key, const std::vector<std::pair<std::string, std::string>>& fieldValues);
 
+    //Policy Setting 
+    bool setPolicy(const std::string& name);   // lru | approx-lru | lfu | approx-lfu | wtinylfu
+    std::string getPolicyName();
+    size_t getUsedMemory();
+
     void setMaxMemory(size_t bytes) ;   
     bool dump(const std::string& filename) ;
     bool load(const std::string& filename) ;
@@ -64,15 +69,12 @@ private:
     std::unordered_map<std::string,std::unordered_map<std::string,std::string>> hash_store ;
 
     std::unordered_map<std::string,std::chrono::steady_clock::time_point>expiry_map ; 
-
+    
     size_t max_memory = 0 ; 
     size_t used_memory = 0 ; 
-    // std::unique_ptr<EvictionPolicy>policy = std::make_unique<LRUPolicy>() ;  checks for LRU
-    // std::unique_ptr<EvictionPolicy>policy = std::make_unique<ApproxLRUPolicy>() ; // checks for ApproxLRU
-    // std::unique_ptr<EvictionPolicy> policy = std::make_unique<LFUPolicy>();
-    // std::unique_ptr<EvictionPolicy> policy = std::make_unique<ApproxLFUPolicy>(100);    
-    // std::unique_ptr<EvictionPolicy> policy = std::make_unique<ApproxLFUPolicy>();  
-    std::unique_ptr<EvictionPolicy> policy = std::make_unique<WTinyLFUPolicy>();
+    std::unique_ptr<EvictionPolicy> policy = std::make_unique<WTinyLFUPolicy>() ; // Default Policy is W-TinyLFU
+    std::string policy_name = "wtinylfu";      // must match the default above
+
     static size_t entrySize(const std::string& k ,const std::string &v) {
         return k.size() + v.size() ; 
     }

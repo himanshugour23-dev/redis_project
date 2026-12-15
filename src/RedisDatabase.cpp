@@ -10,6 +10,38 @@ RedisDatabase& RedisDatabase::getInstance(){
     return instance ; 
 }
 
+//Setting Policy 
+
+bool RedisDatabase::setPolicy(const std::string& name) {
+    std::unique_ptr<EvictionPolicy> p;
+    if      (name == "lru")        p = std::make_unique<LRUPolicy>();
+    else if (name == "approx-lru") p = std::make_unique<ApproxLRUPolicy>();
+    else if (name == "lfu")        p = std::make_unique<LFUPolicy>();
+    else if (name == "approx-lfu") p = std::make_unique<ApproxLFUPolicy>();
+    else if (name == "wtinylfu")   p = std::make_unique<WTinyLFUPolicy>();
+    else return false;
+
+    std::lock_guard<std::mutex> lock(db_mutex);
+    for (const auto& kv : kv_store) p->onInsert(kv.first);   // re-register existing keys
+    policy = std::move(p);
+    policy_name = name;
+    evictIfNeeded();
+    return true;
+}
+
+// Getters for Policy Name and Used Memory
+std::string RedisDatabase::getPolicyName() {
+    std::lock_guard<std::mutex> lock(db_mutex);
+    return policy_name;
+}
+
+size_t RedisDatabase::getUsedMemory() {
+    std::lock_guard<std::mutex> lock(db_mutex);
+    return used_memory;
+}
+
+
+
 // Caching policy 
 void RedisDatabase::setMaxMemory(size_t bytes){
     std::lock_guard<std::mutex> lock(db_mutex);

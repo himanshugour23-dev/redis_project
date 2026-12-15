@@ -1,0 +1,50 @@
+== lru run 1
+SET: 52482.42 requests per second
+GET: 55697.89 requests per second
+keys resident: 416666
+== lru run 2
+SET: 51821.52 requests per second
+GET: 57981.10 requests per second
+== lru run 3
+SET: 56322.16 requests per second
+GET: 52050.80 requests per second
+== approx-lru run 1
+SET: 55620.45 requests per second
+GET: 52099.61 requests per second
+keys resident: 416666
+== approx-lru run 2
+SET: 55288.33 requests per second
+GET: 57930.72 requests per second
+== approx-lru run 3
+SET: 51840.33 requests per second
+GET: 56989.80 requests per second
+== lfu run 1
+SET: 55922.16 requests per second
+GET: 50367.68 requests per second
+keys resident: 416666
+== lfu run 2
+SET: 54623.92 requests per second
+GET: 49756.20 requests per second
+== lfu run 3
+SET: 57726.72 requests per second
+GET: 57481.18 requests per second
+== approx-lfu run 1
+SET: 49608.09 requests per second
+GET: 58455.60 requests per second
+keys resident: 416666
+== approx-lfu run 2
+SET: 51904.91 requests per second
+GET: 57977.74 requests per second
+== approx-lfu run 3
+SET: 46074.46 requests per second
+GET: 46700.60 requests per second
+== wtinylfu run 1
+SET: 50050.05 requests per second
+GET: 55469.27 requests per second
+keys resident: 416666
+== wtinylfu run 2
+SET: 51329.43 requests per second
+GET: 57994.55 requests per second
+== wtinylfu run 3
+SET: 56126.17 requests per second
+GET: 50934.65 requests per second

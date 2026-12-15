@@ -15,12 +15,23 @@ int main(int argc , char* argv[]){
             maxMemory = std::stoull(argv[2]) ;       // bytes
         }
 
+        std::string policyName = "wtinylfu" ;
+        if(argc>=4){
+            policyName = argv[3] ; 
+        }
+
+        if(!RedisDatabase::getInstance().setPolicy(policyName)){
+            std::cerr<<"Invalid Policy Name : "<<policyName<<"\n" ; 
+            std::cerr<<"Valid Policy Names : lru | approx-lru | lfu | approx-lfu | wtinylfu\n" ; 
+            return 1 ; 
+        }
+
         if(RedisDatabase::getInstance().load("dump.my_rdb"))
             std::cout<<"Database Loaded from dump.my_rdb\n" ; 
         else std::cout<<"No dump found or load failed : starting with fresh Database\n" ; 
 
         RedisDatabase::getInstance().setMaxMemory(maxMemory) ;
-        std::cout<<"maxMemory = "<<maxMemory<<" bytes\n" ;
+        std::cout<<"maxMemory = "<<maxMemory<<" bytes, policy = " << policyName << "\n" ;
 
         RedisServer server(port) ; 
         // Background Persistance : dum pthe DB every 300 sec

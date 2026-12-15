@@ -1,0 +1,17 @@
+services:
+  miniredis:
+    build: .
+    command: ["6379", "268435456", "wtinylfu"]
+    ports:
+      - "127.0.0.1:${HOST_PORT:-6379}:6379"    # localhost only; the server has no AUTH
+    volumes:
+      - miniredis-data:/data       # dump.my_rdb survives restarts
+    mem_limit: 768m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6379"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+volumes:
+  miniredis-data:
