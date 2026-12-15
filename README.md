@@ -11,14 +11,15 @@ A lightweight Redis-compatible in-memory data store written in C++17. It speaks 
 1. [Features](#features)
 2. [Quick start](#quick-start)
 3. [Supported commands](#supported-commands)
-4. [Eviction engine](#eviction-engine)
-5. [Results](#results)
-6. [Reproduce everything](#reproduce-everything)
-7. [Docker](#docker)
-8. [Design and architecture](#design-and-architecture)
-9. [Limitations](#limitations)
-10. [Repository structure](#repository-structure)
-11. [References](#references)
+4. [Architecture overview](#architecture-overview)
+5. [Eviction engine](#eviction-engine)
+6. [Results](#results)
+7. [Reproduce everything](#reproduce-everything)
+8. [Docker](#docker)
+9. [Design notes](#design-notes)
+10. [Limitations](#limitations)
+11. [Repository structure](#repository-structure)
+12. [References](#references)
 
 ---
 
@@ -141,6 +142,74 @@ The database is saved to `dump.my_rdb` every 300 seconds by a background thread 
 
 ---
 
+## Architecture overview
+
+How a request travels through the server, where the eviction engine sits, and which tool exercises which part.
+
+```mermaid
+flowchart TD
+
+subgraph group_runtime["Server Runtime"]
+  node_main_entry["Main Entry Point<br/>[main.cpp]"]
+  node_redis_server["TCP Server<br/>[RedisServer.cpp]"]
+  node_command_handler["RESP Command Handler"]
+end
+
+subgraph group_datastore["Data and Persistence"]
+  node_redis_database[("In-Memory Database<br/>[RedisDatabase.cpp]")]
+  node_snapshot_file[("Snapshot File<br/>[dump.my_rdb]")]
+end
+
+subgraph group_eviction["Eviction Engine"]
+  node_eviction_interface["Eviction Policy Interface<br/>[EvictionPolicy.h]"]
+  node_lru_policy["Exact LRU Policy<br/>[LRUPolicy.h]"]
+  node_approx_lru_policy["Approximate LRU Policy<br/>[ApproxLRUPolicy.h]"]
+  node_lfu_policy["Exact LFU Policy<br/>[LFUPolicy.h]"]
+  node_approx_lfu_policy["Approximate LFU Policy<br/>[ApproxLFUPolicy.h]"]
+  node_wtinylfu_policy["W-TinyLFU Policy<br/>[WTinyLFUPolicy.h]"]
+  node_frequency_sketch["Frequency Sketch<br/>[FrequencySketch.h]"]
+end
+
+subgraph group_benchmarking["Policy Benchmarking"]
+  node_bench_full["Trace Benchmark Simulator<br/>[bench_full.cpp]"]
+end
+
+node_client(("Redis Client"))
+
+node_client -->|"sends RESP"| node_redis_server
+node_main_entry -->|"creates and runs"| node_redis_server
+node_main_entry -->|"configures and loads"| node_redis_database
+node_redis_server -->|"delegates commands"| node_command_handler
+node_command_handler -->|"executes operations"| node_redis_database
+node_redis_server -->|"dumps snapshot"| node_snapshot_file
+node_redis_database -->|"dumps and loads"| node_snapshot_file
+node_redis_database -->|"notifies policy"| node_eviction_interface
+node_lru_policy -->|"implements interface"| node_eviction_interface
+node_approx_lru_policy -->|"implements interface"| node_eviction_interface
+node_lfu_policy -->|"implements interface"| node_eviction_interface
+node_approx_lfu_policy -->|"implements interface"| node_eviction_interface
+node_wtinylfu_policy -->|"implements interface"| node_eviction_interface
+node_wtinylfu_policy -->|"queries frequencies"| node_frequency_sketch
+node_bench_full -->|"instantiates and simulates"| node_lru_policy
+node_bench_full -->|"instantiates and simulates"| node_approx_lru_policy
+node_bench_full -->|"instantiates and simulates"| node_lfu_policy
+node_bench_full -->|"instantiates and simulates"| node_approx_lfu_policy
+node_bench_full -->|"instantiates and simulates"| node_wtinylfu_policy
+
+classDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
+classDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f
+classDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
+classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
+class node_main_entry,node_redis_server,node_command_handler toneBlue
+class node_redis_database,node_snapshot_file,node_client toneAmber
+class node_eviction_interface,node_lru_policy,node_approx_lru_policy,node_lfu_policy,node_approx_lfu_policy,node_wtinylfu_policy,node_frequency_sketch toneMint
+class node_bench_full toneRose
+```
+
+Colors: blue is the server runtime, amber is data and persistence, green is the eviction engine, rose is the benchmark tool.
+
+---
+
 ## Eviction engine
 
 When `maxmemory` is set and a `SET` pushes the used bytes over the limit, the server asks the active policy which key to evict, removes it, and repeats until it is back under the limit. All policies implement one small interface (`include/EvictionPolicy.h`): `onInsert`, `onAccess`, `onRemove`, `evict`, `clear`.
@@ -153,30 +222,143 @@ When `maxmemory` is set and a `SET` pushes the used bytes over the limit, the se
 | `approx-lfu` | Redis-style: 8-bit Morris (logarithmic) counter plus a 16-bit decay clock, sample 5 keys |
 | `wtinylfu` | Window TinyLFU: small LRU window, segmented LRU main area, and a compact frequency filter that decides admission |
 
-### How W-TinyLFU works
+### How the policies plug in
+
+The database only calls the four interface methods, so switching policy is one command-line argument.
 
 ```mermaid
 flowchart LR
-    N[New key] --> W[Window LRU<br/>about 1% of keys]
-    W -- "oldest key becomes candidate" --> P[Probation LRU]
-    P -- "hit again: promote" --> PR[Protected LRU<br/>about 80% of main]
+    SET["SET key"] --> INS["onInsert"]
+    GET["GET key"] --> ACC["onAccess"]
+    DEL["DEL / EXPIRE"] --> REM["onRemove"]
+    INS --> POL["EvictionPolicy<br/>one of five policies"]
+    ACC --> POL
+    REM --> POL
+    MEM["used_memory over maxmemory"] --> EV["evict"]
+    EV --> POL
+    POL -- "victim key" --> KV["Delete from kv_store<br/>repeat until under the limit"]
+```
+
+### LRU (`lru`)
+
+Evicts the key that was used longest ago. A doubly linked list keeps the order and a hash map finds any node in O(1).
+
+```mermaid
+flowchart LR
+    I["onInsert"] --> F["Add node at front<br/>newest end"]
+    A["onAccess"] --> M["Move node to front"]
+    F --> L[("Doubly linked list + hash map<br/>front = newest, back = oldest")]
+    M --> L
+    L --> E["evict: remove node at back"]
+    E --> V["Evicted key"]
+```
+
+### Approximate LRU (`approx-lru`)
+
+Redis-style. No list at all: each key stores a 24-bit timestamp, and eviction looks at a small random sample instead of the whole cache.
+
+```mermaid
+flowchart LR
+    A["onInsert / onAccess"] --> T["Store 24-bit clock<br/>timestamp on the key"]
+    E["evict"] --> S["Sample 5 random keys"]
+    S --> P["Eviction pool<br/>sorted by idle time"]
+    P --> O["Pick the oldest timestamp"]
+    O --> V["Evicted key"]
+```
+
+### LFU (`lfu`)
+
+Evicts the key used the fewest times. Keys live in one list per access count (a bucket), and a `minFreq` pointer finds the lowest non-empty bucket in O(1).
+
+```mermaid
+flowchart LR
+    I["onInsert"] --> B1["Put in bucket 1<br/>minFreq = 1"]
+    A["onAccess"] --> UP["Move key from bucket f<br/>to bucket f + 1"]
+    B1 --> BK[("Frequency buckets<br/>one list per count + hash map")]
+    UP --> BK
+    UP -. "bucket f was minFreq and is now empty:<br/>minFreq = f + 1" .-> BK
+    BK --> E["evict: take the oldest key<br/>in bucket minFreq"]
+    E --> V["Evicted key"]
+```
+
+### Approximate LFU (`approx-lfu`)
+
+Redis-style. Each key stores an 8-bit logarithmic (Morris) counter and a 16-bit decay clock, so popularity fades over time and a counter of 255 can stand for a huge number of hits.
+
+```mermaid
+flowchart LR
+    A["onInsert / onAccess"] --> D["Decay: lower the counter by the<br/>minutes since the last decrement"]
+    D --> M["Morris increment: add 1 with<br/>probability about 1 / (count x logFactor + 1)"]
+    M --> K["Key keeps 8-bit counter<br/>+ 16-bit decay clock"]
+    E["evict"] --> S["Sample 5 random keys"]
+    S --> C["Decay and compare their counters"]
+    C --> L["Pick the lowest counter"]
+    L --> V["Evicted key"]
+```
+
+### W-TinyLFU (`wtinylfu`)
+
+Three LRU lists plus a frequency filter. New keys wait in a small window, and a key leaving the window only gets a place in the main area if it is more popular than the key it would replace.
+
+```mermaid
+flowchart LR
+    N["New key"] --> W["Window LRU<br/>about 1% of keys"]
+    W -- "oldest key becomes candidate" --> P["Probation LRU"]
+    P -- "hit again: promote" --> PR["Protected LRU<br/>about 80% of main"]
     PR -- "over limit: demote oldest" --> P
-    F[(TinyLFU filter<br/>doorkeeper + count-min sketch)]
-    P -- "candidate vs oldest in probation:<br/>lower frequency is evicted" --> E[Evicted]
+    F[("TinyLFU filter<br/>doorkeeper + count-min sketch")]
     F -. "frequency estimates" .-> P
+    P -- "candidate vs oldest in probation:<br/>lower frequency is evicted" --> E["Evicted"]
 ```
 
 - **Window:** every new key enters a tiny LRU first, so bursty new keys get a fair chance.
 - **Duel:** when the cache is full, the key leaving the window (the candidate) is compared with the oldest key of the main area. The one with the lower estimated frequency is evicted, and ties go against the candidate.
-- **TinyLFU filter:** a doorkeeper (a small Bloom filter that absorbs one-hit wonders) plus a Count-Min Sketch of 4-bit-style counters (4 rows, values 0 to 15, estimate = minimum over rows).
+- **TinyLFU filter:** a doorkeeper (a small Bloom filter that absorbs one-hit wonders) plus a Count-Min Sketch (4 rows, counters from 0 to 15, estimate = minimum over rows).
 - **Aging:** after `10 x expectedEntries` recorded accesses, every counter is halved and the doorkeeper is cleared, so old popularity fades.
 - **Cost:** every operation is O(1).
+
+How the TinyLFU filter counts. `record` runs on every insert and every access:
+
+```mermaid
+flowchart TD
+    R["record key"] --> Q{"Doorkeeper has the key?"}
+    Q -- "no" --> D["Set 2 bits<br/>first sighting only"]
+    Q -- "yes" --> C["+1 on 4 counters<br/>each capped at 15"]
+    D --> G{"Additions reached<br/>10 x capacity?"}
+    C --> G
+    G -- "yes" --> H["Halve all counters<br/>and clear the doorkeeper"]
+    G -- "no" --> Z["Done"]
+```
+
+What `evict` does. The candidate fights the oldest key of the main area:
+
+```mermaid
+flowchart TD
+    E["evict"] --> Q{"Candidate waiting<br/>in probation?"}
+    Q -- "no" --> N["Evict the oldest key<br/>in probation"]
+    Q -- "yes" --> R["Rival = oldest key in probation<br/>or in protected if the candidate is alone"]
+    R --> F{"Candidate frequency<br/>greater than rival frequency?"}
+    F -- "yes" --> X["Evict the rival<br/>candidate stays"]
+    F -- "no: tie or lower" --> Y["Evict the candidate"]
+```
+
+### Policies side by side
+
+| Policy | Remembers | Evicts | Time per operation | Strength | Weakness |
+|---|---|---|---|---|---|
+| `lru` | order of last use | least recently used | O(1) | simple, adapts to shifting traffic | one-time scans flush hot keys |
+| `approx-lru` | 24-bit timestamp per key | oldest of 5 sampled keys | O(sample size) per eviction | no shared list to update on reads | same behavior as LRU, slower in the simulator |
+| `lfu` | exact access count | lowest count | O(1) | best on stable skewed traffic | stale hot keys never leave when popularity shifts |
+| `approx-lfu` | 8-bit log counter + decay clock | lowest counter of 5 sampled keys | O(sample size) per eviction | counters decay, small per-key state | counter is approximate, results depend on logFactor and decay speed |
+| `wtinylfu` | order in 3 lists + shared frequency sketch | loser of candidate vs oldest main key | O(1) | best on stable and scan traffic, resists one-time keys | loses to LRU on shifting popularity at large caches (see Results) |
 
 ---
 
 ## Results
 
 All numbers below come from the simulator in `tools/bench_full.cpp` (1M keys, 5M requests, one seeded run per trace unless noted) and from `redis-benchmark` against the real server. Raw data is in [`results/`](results/).
+
+The scale is a **1M-key keyspace**, not 1M users: the server test used 50 concurrent clients.
 
 Traces:
 
@@ -407,7 +589,7 @@ The 768 MB container limit is about 3 times `maxmemory` on purpose: memory accou
 
 ---
 
-## Design and architecture
+## Design notes
 
 - **Concurrency:** each client connection runs in its own `std::thread`.
 - **Synchronization:** one `std::mutex db_mutex` guards all in-memory stores.
