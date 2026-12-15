@@ -8,4 +8,11 @@ text
 # runtime data
 dump.my_rdb
 dump.rdb
-results.csv
+results.csvtest_approx_lfu
+test_approx_lfu
+/bench
+/bench_full
+/test_approx
+/test_lfu
+/test_approx_lfu
+/test_wtinylfu

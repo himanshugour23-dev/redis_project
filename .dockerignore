@@ -1,0 +1,8 @@
+build
+my_redis_server
+dump.my_rdb
+.git
+tests
+tools
+*.csv
+*.png

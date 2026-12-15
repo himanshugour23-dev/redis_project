@@ -1,0 +1,64 @@
+sweep,trace,value,hit_ratio
+ApproxLRU samples,zipf-0.99,1,0.669513
+ApproxLRU samples,zipf-0.99,2,0.694947
+ApproxLRU samples,zipf-0.99,3,0.69843
+ApproxLRU samples,zipf-0.99,5,0.700346
+ApproxLRU samples,zipf-0.99,10,0.701305
+ApproxLRU samples,zipf-0.99,20,0.701521
+ApproxLFU samples,zipf-0.99,1,0.669575
+ApproxLFU samples,zipf-0.99,2,0.724719
+ApproxLFU samples,zipf-0.99,3,0.731924
+ApproxLFU samples,zipf-0.99,5,0.733199
+ApproxLFU samples,zipf-0.99,10,0.733552
+ApproxLFU samples,zipf-0.99,20,0.733531
+ApproxLFU logFactor,zipf-0.99,1,0.741482
+ApproxLFU logFactor,zipf-0.99,3,0.737525
+ApproxLFU logFactor,zipf-0.99,10,0.733199
+ApproxLFU logFactor,zipf-0.99,30,0.731108
+ApproxLFU logFactor,zipf-0.99,100,0.730113
+ApproxLFU decay (requests per minute),zipf-0.99,1000,0.671041
+ApproxLFU decay (requests per minute),zipf-0.99,10000,0.679598
+ApproxLFU decay (requests per minute),zipf-0.99,100000,0.708924
+ApproxLFU decay (requests per minute),zipf-0.99,1e+06,0.733199
+ApproxLRU samples,scan,1,0.49894
+ApproxLRU samples,scan,2,0.522258
+ApproxLRU samples,scan,3,0.525235
+ApproxLRU samples,scan,5,0.526818
+ApproxLRU samples,scan,10,0.527494
+ApproxLRU samples,scan,20,0.527736
+ApproxLFU samples,scan,1,0.498819
+ApproxLFU samples,scan,2,0.564669
+ApproxLFU samples,scan,3,0.566148
+ApproxLFU samples,scan,5,0.566622
+ApproxLFU samples,scan,10,0.567125
+ApproxLFU samples,scan,20,0.56714
+ApproxLFU logFactor,scan,1,0.575314
+ApproxLFU logFactor,scan,3,0.571169
+ApproxLFU logFactor,scan,10,0.566622
+ApproxLFU logFactor,scan,30,0.564175
+ApproxLFU logFactor,scan,100,0.563285
+ApproxLFU decay (requests per minute),scan,1000,0.500693
+ApproxLFU decay (requests per minute),scan,10000,0.510636
+ApproxLFU decay (requests per minute),scan,100000,0.539761
+ApproxLFU decay (requests per minute),scan,1e+06,0.566622
+ApproxLRU samples,shift,1,0.652235
+ApproxLRU samples,shift,2,0.679045
+ApproxLRU samples,shift,3,0.682743
+ApproxLRU samples,shift,5,0.684876
+ApproxLRU samples,shift,10,0.685773
+ApproxLRU samples,shift,20,0.686046
+ApproxLFU samples,shift,1,0.652249
+ApproxLFU samples,shift,2,0.667143
+ApproxLFU samples,shift,3,0.664705
+ApproxLFU samples,shift,5,0.662218
+ApproxLFU samples,shift,10,0.661431
+ApproxLFU samples,shift,20,0.661449
+ApproxLFU logFactor,shift,1,0.650963
+ApproxLFU logFactor,shift,3,0.655662
+ApproxLFU logFactor,shift,10,0.662218
+ApproxLFU logFactor,shift,30,0.667463
+ApproxLFU logFactor,shift,100,0.670774
+ApproxLFU decay (requests per minute),shift,1000,0.654311
+ApproxLFU decay (requests per minute),shift,10000,0.666475
+ApproxLFU decay (requests per minute),shift,100000,0.68762
+ApproxLFU decay (requests per minute),shift,1e+06,0.662218

@@ -1,5 +1,6 @@
 #include "../include/LRUPolicy.h"
 #include "../include/ApproxLRUPolicy.h"
+#include "../include/LFUPolicy.h"
 #include <cmath>
 #include <functional>
 #include <fstream>
@@ -10,6 +11,7 @@
 #include <unordered_set>
 #include <vector>
 #include <algorithm>
+#include "../include/ApproxLFUPolicy.h"
 
 using Trace = std::vector<std::string>;
 
@@ -86,6 +88,16 @@ int main() {
         {"LRU",          [] { return std::make_unique<LRUPolicy>(); }},
         {"ApproxLRU-5",  [] { return std::make_unique<ApproxLRUPolicy>(5,  [] { return g_tick; }); }},
         {"ApproxLRU-10", [] { return std::make_unique<ApproxLRUPolicy>(10, [] { return g_tick; }); }},
+        {"LFU", [] { return std::make_unique<LFUPolicy>(); }},
+        
+        {"ApproxLFU-5",  [] { return std::make_unique<ApproxLFUPolicy>(5,  [] { return g_tick / 1000; }); }},
+        {"ApproxLFU-10", [] { return std::make_unique<ApproxLFUPolicy>(10, [] { return g_tick / 1000; }); }},
+        {"ALFU-d1k-f10",   [] { return std::make_unique<ApproxLFUPolicy>(5, [] { return g_tick / 1000;   }, 10); }},
+        {"ALFU-d10k-f10",  [] { return std::make_unique<ApproxLFUPolicy>(5, [] { return g_tick / 10000;  }, 10); }},
+        {"ALFU-d100k-f10", [] { return std::make_unique<ApproxLFUPolicy>(5, [] { return g_tick / 100000; }, 10); }},
+        {"ALFU-d10k-f3",   [] { return std::make_unique<ApproxLFUPolicy>(5, [] { return g_tick / 10000;  }, 3);  }},
+        {"ALFU-d10k-f1",   [] { return std::make_unique<ApproxLFUPolicy>(5, [] { return g_tick / 10000;  }, 1);  }},
+
     };
 
     std::vector<size_t> capacities = {100, 250, 500, 1000, 2000};
